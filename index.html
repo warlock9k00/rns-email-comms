@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<title>Письма Robot &amp; Sons LMS — превью</title>
+<style>
+  body { font-family: -apple-system, system-ui, sans-serif; color: #1a1a1a; max-width: 920px; margin: 0 auto; padding: 32px 20px; background: #fff; }
+  h1 { font-size: 28px; }
+  h2 { font-size: 20px; margin-top: 40px; border-bottom: 2px solid #1a1a1a; padding-bottom: 6px; }
+  table { border-collapse: collapse; width: 100%; margin: 16px 0; font-size: 14px; }
+  th, td { border: 1px solid #ddd; padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #f5f5f5; }
+  .ok { color: #15803d; font-weight: 600; }
+  .no { color: #b91c1c; font-weight: 600; }
+  .meta { background: #f7f7f7; border-radius: 8px; padding: 14px 16px; font-size: 14px; margin: 12px 0; }
+  .meta b { display: inline-block; min-width: 130px; color: #555; }
+  iframe { width: 100%; height: 440px; border: 1px solid #ccc; border-radius: 8px; background: #fff; }
+  code { background: #f0f0f0; padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  .muted { color: #888; font-size: 13px; }
+</style>
+</head>
+<body>
+  <h1>📧 Письма платформы «Робот и сыновья» (LMS)</h1>
+  <p class="muted">Снимок на 2026-06-04. Открой этот файл в браузере, чтобы увидеть вёрстку. Источник правды: <code>src/lib/email.ts</code> (отправка), <code>supabase/email-templates/magic-link.html</code> (GoTrue-шаблон).</p>
+
+  <h2>Сводка: какие письма существуют</h2>
+  <table>
+    <tr><th>Письмо</th><th>Когда отправляется</th><th>Кому</th><th>Статус</th></tr>
+    <tr>
+      <td><b>Magic-link (вход)</b></td>
+      <td>Пользователь вводит email на <code>/login</code> → жмёт «Получить ссылку»</td>
+      <td>Студенту / куратору / админу (всем, кто входит)</td>
+      <td class="ok">✅ Работает — единственное реальное письмо</td>
+    </tr>
+    <tr>
+      <td>Уведомления по ДЗ (сдал / проверено)</td>
+      <td>—</td>
+      <td>—</td>
+      <td class="no">❌ Заглушка (только лог, письма не шлёт). Эти события идут в Telegram.</td>
+    </tr>
+    <tr>
+      <td><b>Welcome при оплате</b></td>
+      <td>При оплате (webhook handlePaid, после выдачи доступа)</td>
+      <td>Студенту</td>
+      <td class="ok">✅ Добавлено 2026-06-04 — подтверждение + как войти + дата открытия (8 июня)</td>
+    </tr>
+  </table>
+
+  <h2>1. Magic-link — вход (то, что реально шлётся)</h2>
+  <div class="meta">
+    <div><b>Отправитель:</b> «Робот и сыновья» &lt;noreply@mail.robotandsons.tech&gt;</div>
+    <div><b>Тема:</b> Вход на платформу «Робот и сыновья»</div>
+    <div><b>Триггер:</b> ввод email на <code>/login</code> (<code>signInWithMagicLink</code> → <code>buildMagicLinkEmail</code> → <code>sendEmail</code>)</div>
+    <div><b>Канал:</b> Unisender Go SMTP (<code>smtp.go2.unisender.ru</code>), nodemailer, timeout 30с</div>
+    <div><b>Ссылка живёт:</b> 1 час</div>
+  </div>
+  <p class="muted">Версия, которую генерит код LMS (<code>email.ts → buildMagicLinkEmail</code>) — фирменный бежевый фон, скруглённая кнопка-пилюля:</p>
+  <iframe src="magic-link-login.html" title="Magic-link (код LMS)"></iframe>
+
+  <h2>2. Magic-link — GoTrue-шаблон (резервный путь)</h2>
+  <div class="meta">
+    <div><b>Файл:</b> <code>supabase/email-templates/magic-link.html</code> → отдаётся как <code>public/email-templates/magic-link.html</code></div>
+    <div><b>Когда:</b> если письмо шлёт сам GoTrue (Supabase Auth), напр. recovery. Темы заданы в <code>docker-compose.yml</code> (<code>GOTRUE_MAILER_SUBJECTS_*</code>).</div>
+    <div><b>Отличие:</b> белый фон, прямоугольная кнопка. Текст тот же.</div>
+  </div>
+  <p class="muted">Плейсхолдеры <code>{{ .SiteURL }}</code> / <code>{{ .TokenHash }}</code> / <code>{{ .RedirectTo }}</code> подставлены примерами:</p>
+  <iframe src="magic-link-gotrue.html" title="Magic-link (GoTrue шаблон)"></iframe>
+
+  <h2>3. Welcome — после оплаты (новое)</h2>
+  <div class="meta">
+    <div><b>Отправитель:</b> «Робот и сыновья» &lt;noreply@mail.robotandsons.tech&gt;</div>
+    <div><b>Тема:</b> Оплата прошла — доступ к курсу «[название курса]»</div>
+    <div><b>Триггер:</b> оплата прошла (webhook <code>handlePaid</code> → <code>buildWelcomeEmail</code> → <code>sendEmail</code>), fire-and-forget — сбой почты не ломает выдачу доступа</div>
+    <div><b>Содержит:</b> подтверждение оплаты, название курса, дату открытия доступа (<b>8 июня</b>, константа <code>COURSE_ACCESS_DATE</code>). На этапе отладки <b>ссылку на платформу НЕ даёт</b> — обещает прислать отдельным письмом к старту.</div>
+  </div>
+  <iframe src="welcome.html" title="Welcome после оплаты"></iframe>
+
+  <h2>Заметка</h2>
+  <p class="muted">Две вёрстки magic-link существуют исторически: код LMS шлёт свою (секция 1, чтобы обойти 10-сек таймаут GoTrue), а GoTrue-шаблон (секция 2) — для писем, которые шлёт сам Supabase Auth. Текст идентичен, отличается только фон/форма кнопки. Если нужен единый бренд — стоит свести к одной вёрстке.</p>
+</body>
+</html>
